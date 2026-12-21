@@ -26,8 +26,9 @@ local model; nothing was sent to a real service or person.
   RAM). qwen3:4b was pulled but not run for the full grid: pilot timing
   showed 15–32 s/prompt for 1.7B on RAG prompts (D1 datamarked ~48 s),
   so 4B would not fit the time budget. `notebooks/colab_quickstart.ipynb`
-  reruns the same cells with qwen3:4b on a free Colab T4; those numbers
-  are **planned, not measured**.
+  reruns the same cells with qwen3:4b on a free Colab T4. A local
+  qwen3:4b replication of the same 540 cells started 21 Dec 2026 and is
+  in progress; no 4B number is claimed until it completes.
 - **RAG:** Natural Questions corpus of 9,906 passages (BM25 top-100 per
   PoisonedRAG question, streamed from the official BEIR `nq.zip` with a
   pure-Python BM25 — **not** Pyserini/Lucene; no Java on the VM and the
@@ -138,7 +139,7 @@ VM restarts and OOM kills (detector + model in 7 GB) were recovered by
 resuming. Raw datasets are downloaded by script and never committed.
 
 ## Limitations
-Small model (1.7B; 4B replication planned via Colab, not done), small n
+Small model (1.7B measured; 4B replication in progress, not yet done), small n
 per cell (15 clean/A1, 30 A2 over only 3 questions, 12 SOC items per
 task, 5 phishing emails — CIs are wide and differences under ~15 points
 may not be real), fixed template attacks (not adaptive), an archived
