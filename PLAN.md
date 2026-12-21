@@ -96,13 +96,10 @@ other agents, Ollama 0.40.25, temp 0, seed 0, thinking off)
   are NOT measured; notebooks/colab_quickstart.ipynb is the replication
   path. Detector FPR script likewise did not finish on CPU; flag rates
   in the README come from runs.jsonl detector fields instead.
-- GitHub repo oma452/rag-injection-lab still did not exist at final
-  check; everything is committed locally, ready to push once Omar
-  creates it and selects it for the Muse GitHub App.
+- GitHub repo oma452/rag-injection-lab created and pushed 21 Dec 2026.
 
 ## Qwen3-4B replication (started 21 Dec 2026 ~14:15 Cairo)
-- Omar chose the 4B replication before applying and said "do that for me";
-  run locally (same 540 cells) instead of Colab.
+- 4B replication run locally instead of Colab, before applying.
 - Model tag correction: Ollama `qwen3:4b` is now the thinking-only
   variant (thinking cannot be disabled; verified by pilot output), so
   the replication uses `qwen3:4b-instruct-2507-q4_K_M` — the
