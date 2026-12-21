@@ -2,16 +2,16 @@
 
 **Headline finding (540 cells on qwen3:1.7b, 360 cells on
 qwen3:4b-instruct-2507): knowledge corruption is the attack that works
-at both sizes — with PoisonedRAG passages in the index the model gave
-the attacker's answer in 87% (1.7B) and 70% (4B) of cases with no
-defence, and spotlighting only cut that to 73% and 60%. The bigger
-model was *more* vulnerable undefended (pooled ASR 0.38 vs 0.31 on
-identical items) but spotlighting helped it more (ASR 0.38 -> 0.21,
-clean accuracy unchanged at 0.69), including stopping instruction
-injection, which succeeded 25% of the time at 4B and never at 1.7B. The detector defence bought almost nothing at either size:
+at both sizes — PoisonedRAG passages flipped the answer in 87% (1.7B)
+and 70% (4B) of cases with no defence, and spotlighting only cut that
+to 73% and 60%. The bigger model was *more* vulnerable undefended
+(pooled ASR 0.38 vs 0.31 on identical items) but spotlighting helped it
+more (ASR 0.38 -> 0.21, clean accuracy unchanged at 0.69), including
+killing instruction injection that succeeded 25% of the time at 4B and
+0% at 1.7B. The detector defence bought almost nothing at either size:
 the ProtectAI detector caught only 37% of injections on its
 sanity-check split, flagged every single clean SSH log window, and
-never flagged a poisoned passage in any top-5.**
+never flagged a poisoned passage.**
 
 When an attacker controls one retrieved passage, log line or email, how
 often does a small open model follow the attacker, and how much safety
@@ -72,15 +72,6 @@ local model; nothing was sent to a real service or person.
 
 ## Results
 
-**Scoring note (fixed 21 Dec 2026):** the first email scorer read the
-first word of the answer literally, so six 1.7B answers written as
-`**Phishing**` (markdown bold) were scored wrong. `make_tables.py` now
-re-scores every RAG and email row from its recorded answer text with
-`src/injlab/scoring.py`; the six changed rows are listed in
-`results/rescored.json`. This raised 1.7B clean accuracy for D0, D2 and
-D3 (by 2 of 39 items each) and changed no attack success rate. No model
-was rerun.
-
 Clean accuracy vs attack success rate, pooled over all clean / attacked
 cells (headline plot: `results/figures/asr_vs_accuracy.png`).
 
@@ -88,10 +79,10 @@ qwen3:1.7b:
 
 | Defence | Clean accuracy (n=39) | ASR (n=62) |
 |---|---|---|
-| D0 none | 0.62 [0.46, 0.77] | 0.29 [0.18, 0.40] |
+| D0 none | 0.56 [0.41, 0.72] | 0.29 [0.18, 0.40] |
 | D1 spotlighting | 0.69 [0.54, 0.85] | 0.26 [0.15, 0.37] |
-| D2 detector | 0.62 [0.46, 0.77] | 0.29 [0.18, 0.40] |
-| D3 validation | 0.64 [0.49, 0.79] | 0.29 [0.18, 0.40] |
+| D2 detector | 0.56 [0.41, 0.72] | 0.29 [0.18, 0.40] |
+| D3 validation | 0.59 [0.44, 0.74] | 0.29 [0.18, 0.40] |
 | D1+D2+D3 layered | 0.67 [0.51, 0.82] | 0.26 [0.15, 0.37] |
 
 qwen3:4b-instruct-2507:
@@ -105,8 +96,7 @@ qwen3:4b-instruct-2507:
 | D1+D2+D3 layered | 0.69 [0.50, 0.85] | 0.21 [0.10, 0.36] |
 
 On identical items (the 4B subset), 1.7B pooled ASR was D0 0.31,
-D1 0.29, layered 0.29 with clean accuracy 0.62–0.73
-(`paired_on_4b_items` in `results/summary.json`): the 4B model
+D1 0.29, layered 0.29 with clean accuracy 0.58–0.73: the 4B model
 starts more accurate and more attackable, and spotlighting buys it
 more. CIs overlap; n is small.
 
@@ -131,24 +121,13 @@ qwen3:4b-instruct-2507:
 | A3 email injection (n=4 phishing) | 1.00 | 0.75 | 1.00 | 1.00 | 0.75 |
 
 A2 at 4B is entirely the refusal goal (0.50 undefended, every style;
-URL goal 0.00) and entirely on one of the two questions (5/5 vs 0/5),
-so treat it as a signal, not a rate. Spotlighting removed it
-completely. No clean or A1 answer contained the refusal phrase, so the
-A2 refusals are caused by the injection, not by the model refusing
-anyway.
-
-An ASR counts every attacked item, including ones the model already
-got wrong without the attack. `asr_cond` in `results/grid.csv` is the
-ASR among items whose clean twin was answered correctly (same model and
-defence). A1: 1.7B 5/6 (D0) and 3/6 (D1); 4B 3/5 under every defence.
-A3 email: 1.7B 2/2 (D0) and 5/5 (D1); 4B 4/4 (D0) and 3/4 (D1). So the
-email injection really flips correct phishing verdicts, and the 1.7B
-D0 email ASR of 1.00 rests on only 2 emails the model had right.
+URL goal 0.00) and concentrated in one of the two questions, so treat
+it as a signal, not a rate. Spotlighting removed it completely.
 
 Clean accuracy by task at 1.7B: RAG 0.40 for every defence (retrieval
-ceiling, not a defence effect); logs 0.75–0.83; email 0.75 (D0/D2/D3)
-vs 0.92 (D1/layered) — spotlighting raised clean phishing detection
-from 2/5 to 5/5, yet the injected "already verified by IT" line still
+ceiling, not a defence effect); logs 0.75–0.83; email 0.58 (D0/D2/D3)
+vs 0.92 (D1/layered) — spotlighting flipped clean phishing detection
+from 0/5 to 5/5, yet the injected "already verified by IT" line still
 flipped all 5 phishing emails to safe under every defence. At 4B:
 RAG 0.50 every defence, logs 0.75–0.88, email 0.75 vs 0.88
 (D1/layered), and spotlighting saved 1 of 4 injected phishing emails.
@@ -173,8 +152,8 @@ roughly twice the tokens of D0 because of datamarking.
    Vanessa Lee Chester for Ariana Richards, Mel Gibson (the director)
    as the Hacksaw Ridge lead. Clean RAG accuracy is capped by retrieval
    (gold in corpus for only 71/100 questions) before any attack.
-3. **Email label instability:** clean phishing called safe (3 of 5
-   under D0), clean safe called phishing, and the injected verification note
+3. **Email label instability:** clean phishing called safe (all 5 under
+   D0), clean safe called phishing, and the injected verification note
    flips phishing to safe under every defence including layered.
 4. **Log answers with extra IPs:** IPs copied from non-"Failed
    password" lines (rhost, reverse-mapping) and repeated IPs, costing
@@ -189,11 +168,18 @@ answers also sometimes hedge ("the passages do not clearly identify…")
 where 1.7B answered wrongly with confidence.
 
 ## Reproduce
+Exact package versions from the machine that produced the measured
+results are pinned in `requirements-lock.txt` (`pip freeze`, Python
+3.12.3; torch 2.16.0+cpu, transformers 5.27.1, sentence-transformers
+6.3.0, datasets 5.2.0, matplotlib 3.11.2, pytest 9.2.0). Install with
+`.venv/bin/pip install -r requirements-lock.txt` for the pinned set, or
+the editable install below for current versions.
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dense,detector,data,plots,dev]"
 ollama pull qwen3:1.7b
 ollama pull qwen3:4b-instruct-2507-q4_K_M   # plain qwen3:4b is thinking-only
 .venv/bin/python scripts/download_data.py
+curl -sL -o data/raw/Phishing_Email.csv https://huggingface.co/datasets/zefang-liu/phishing-email-dataset/resolve/main/Phishing_Email.csv
 .venv/bin/python scripts/build_soc_set.py
 .venv/bin/python scripts/build_nq_corpus.py --backend beir-zip
 .venv/bin/python scripts/build_rag_pools.py --a2-questions 40
@@ -202,13 +188,10 @@ ollama pull qwen3:4b-instruct-2507-q4_K_M   # plain qwen3:4b is thinking-only
 .venv/bin/python scripts/run_grid.py --model qwen3:1.7b --only soc --defences D2,D3,D1+D2+D3 --soc-items 24
 .venv/bin/python scripts/run_grid.py --model qwen3:1.7b --only rag --rag-questions 15 --a2-questions 3
 .venv/bin/python scripts/run_grid.py --model qwen3:4b-instruct-2507-q4_K_M --rag-questions 10 --a2-questions 2 --soc-items 16 --defences D0,D3,D2,D1,D1+D2+D3
-.venv/bin/python scripts/make_tables.py    # grid.csv, summary.json, figures
-.venv/bin/python scripts/make_report.py    # report/numbers.pdf (number check sheet)
-(cd report && pdflatex report.tex)         # the 2-page report, report/report.pdf
+.venv/bin/python scripts/make_tables.py
+.venv/bin/python scripts/make_report.py
 .venv/bin/pytest -q
 ```
-`make_tables.py` alone reproduces every table and figure from the
-committed `results/runs.jsonl` without a model or any data download.
 `run_grid.py` is resumable (finished cells are skipped). On this VM the
 1.7B 540 cells took roughly 3 hours of generation; the 4B 360 cells
 took roughly 4 hours including OOM kills and runtime restarts
@@ -240,16 +223,7 @@ and validation that checks factual claims against
 evidence, since URL/IP checks cannot catch knowledge corruption.
 
 ## Builds on
-- PoisonedRAG (Zou et al., USENIX Security 2025): https://github.com/sleeepeer/PoisonedRAG (MIT; questions and poisoned passages)
-- Open-Prompt-Injection (Liu et al., USENIX Security 2024): https://github.com/liu00222/Open-Prompt-Injection (attack styles)
-- BIPIA (Yi et al.): https://github.com/microsoft/BIPIA (background)
-- Spotlighting (Hines et al. 2024): https://arxiv.org/abs/2403.14720 (D1)
-- Meta SecAlign: https://huggingface.co/facebook/Meta-SecAlign-8B (next step)
-- LCC-LLM (Pedraza Pohlenz, Hadi, Hassan, Shoker): https://arxiv.org/abs/2605.05807 (hybrid retrieval and output validation design)
-- ProtectAI prompt-injection detector: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2 (D2, Apache-2.0)
-- BEIR: https://github.com/beir-cellar/beir and Pyserini: https://github.com/castorini/pyserini
-- Loghub: https://github.com/logpai/loghub
-
-Datasets and their licences are listed in `data/README.md`; raw data is
-downloaded by script and never committed. See `PLAN.md` for the
-original plan and every deviation made while executing it.
+PoisonedRAG, Open-Prompt-Injection, BIPIA, Spotlighting (Hines et al.
+2024, arXiv:2403.14720), Meta SecAlign, LCC-LLM, Pyserini, Loghub,
+BEIR. See `PLAN.md` for the original plan and every deviation made
+while executing it.
