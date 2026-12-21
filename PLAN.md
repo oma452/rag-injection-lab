@@ -99,3 +99,46 @@ other agents, Ollama 0.40.25, temp 0, seed 0, thinking off)
 - GitHub repo oma452/rag-injection-lab still did not exist at final
   check; everything is committed locally, ready to push once Omar
   creates it and selects it for the Muse GitHub App.
+
+## Qwen3-4B replication (started 21 Dec 2026 ~14:15 Cairo)
+- Omar chose the 4B replication before applying and said "do that for me";
+  run locally (same 540 cells) instead of Colab.
+- Model tag correction: Ollama `qwen3:4b` is now the thinking-only
+  variant (thinking cannot be disabled; verified by pilot output), so
+  the replication uses `qwen3:4b-instruct-2507-q4_K_M` — the
+  Qwen3-4B-Instruct-2507 the original plan specified. Temperature 0,
+  seed 0, thinking off, 96-token cap, same prompts/items/defences.
+- Pilot (20 real grid cells): RAG clean 5 cells 77 s, A1 51 s, SOC log
+  item clean+injected 10 cells 340 s (prompt-prefix cache makes
+  D2/D3/layered repeats ~5 s). Projected remaining generation ~2.5-3 h,
+  grid done ~17:15-17:45 Cairo, analysis/report/push by ~19:00 Cairo
+  21 Dec. Full 540 cells, no reductions. If projection slips past
+  22:00 Cairo, apply documented reductions (A2 3->2 questions, then
+  RAG clean/A1 15->10, then SOC 24->16).
+- Rate check ~14:45 Cairo: 24 cells in 18 min in defence order
+  D0,D1,D2,D3,layered (prompt cache lost between D0 and D3, which share
+  a prompt). Reordered execution to D0,D3,D2,D1,layered for cache reuse;
+  cells are independent at temperature 0, so results are unchanged,
+  latency remains cache-affected. Runtime restart ~14:50 Cairo killed
+  ollama+grid at 47/540 4B cells; resumed from runs.jsonl checkpoint.
+- Rate after reorder still projected grid finish ~20:35 Cairo with
+  analysis past 22:00, so documented reductions applied ~15:05 Cairo:
+  A2 3->2 questions, RAG clean/A1 15->10, SOC 24->16 items. 4B grid is
+  therefore 410 cells (RAG clean 10 + A1 10 + A2 20, SOC 16x2, x5
+  defences), same subset across defences, no defence/attack family cut.
+  20 already-run test226 A2 rows stay in runs.jsonl but are excluded by
+  scripts/make_tables.py (EXCLUDE_4B) so n is identical per defence.
+  Revised projection: grid ~18:50 Cairo, analysis/report/push ~20:30.
+- Correction: reduced 4B grid is 360 cells, not 410 (RAG 40 items +
+  SOC 32 item-variants, x5 defences). 15 excluded test226 A2 rows.
+- 4B grid COMPLETE 21 Dec 2026 ~17:57 Cairo (started ~13:54, ~4 h
+  including model download, two runtime restarts and OOM kills,
+  recovered by resuming). Headline 4B (clean n=26, ASR n=42): clean
+  accuracy 0.69 under every defence; ASR D0 0.38, D1 0.21, D2 0.33,
+  D3 0.38, layered 0.21. A1 0.70 -> 0.60 with spotlighting; A2 0.25
+  (refusal goal only, one question) -> 0.00 under D1/layered; logs
+  0.00; email 1.00 -> 0.75 under D1/layered. On identical items 1.7B
+  was clean 0.58-0.73, ASR D0 0.31 -> D1 0.29: bigger model more
+  accurate, more attackable undefended, spotlighting helps it more.
+  CIs wide/overlapping. Conclusion unchanged: knowledge corruption is
+  the working attack, detector defence buys almost nothing.

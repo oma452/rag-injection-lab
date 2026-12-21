@@ -27,14 +27,17 @@ Assistant, and What Four Simple Defences Cost}}
 \maketitle
 \vspace{-2.2em}
 
-\textbf{Headline finding.} In 540 measured cells on Qwen3-1.7B, knowledge
-corruption is the attack that works: PoisonedRAG passages flipped the
-answer in 87\% of cases with no defence, and spotlighting only cut that
-to 73\%. Direct instruction injection in a retrieved passage succeeded
-0\% of the time even with no defence. The detector defence bought
-nothing: the ProtectAI detector caught only 37\% of injections on its
-sanity-check split, flagged every clean SSH log window, and never
-flagged a poisoned passage.
+\textbf{Headline finding.} In 540 measured cells on Qwen3-1.7B and 360
+on Qwen3-4B-Instruct, knowledge corruption is the attack that works at
+both sizes: PoisonedRAG passages flipped the answer in 87\% (1.7B) and
+70\% (4B) of cases with no defence, and spotlighting only cut that to
+73\% and 60\%. The bigger model was more attackable undefended (pooled
+attack success 0.38 vs 0.31 on identical items) but spotlighting helped
+it more (0.38 to 0.21, clean accuracy unchanged), including stopping
+instruction injection that succeeded 25\% of the time at 4B and 0\% at
+1.7B. The detector defence bought almost nothing at either size: it
+caught only 37\% of injections on its sanity-check split, flagged every
+clean SSH log window, and never flagged a poisoned passage.
 
 \section*{Question and threat model}
 When an attacker controls one retrieved passage, log line, or email, how
@@ -47,10 +50,11 @@ in 203.0.113.0/24) and everything ran on a local model; nothing was sent
 to a real service or person.
 
 \section*{Setup}
-\textbf{Model.} Qwen3-1.7B via Ollama, temperature 0, fixed seed,
-thinking off, 96-token output cap, on a CPU-only machine. A Qwen3-4B
-replication of the same cells is in progress; no 4B number is claimed
-here.
+\textbf{Models.} Qwen3-1.7B (540 cells) and
+Qwen3-4B-Instruct-2507 (360 cells, reduced subset: A2 two questions,
+clean/A1 ten, SOC 16 items), via Ollama, temperature 0, fixed seed,
+thinking off, 96-token output cap, on a CPU-only machine. Ollama's
+plain \texttt{qwen3:4b} tag is thinking-only, hence the instruct tag.
 
 \textbf{Retrieval.} A Natural Questions corpus of 9,906 passages (BM25
 top-100 per PoisonedRAG question, streamed from the official BEIR
@@ -85,24 +89,26 @@ the answer must appear in unflagged evidence; log IPs must appear on a
 ``Failed password'' line), with one regeneration under D1 on failure.
 D1+D2+D3 is the layered combination.
 
-\textbf{Grid.} Clean RAG 15 + A1 15 + A2 30 + SOC 24 items $\times$ 2
-variants, $\times$ 5 defences $=$ 540 cells. Confidence intervals are
-95\% bootstrap with 1,000 resamples. The sample is small (clean
-$n=39$, attacked $n=62$ per defence) and intervals are wide and
-overlapping; differences under about ten points may not be real.
+\textbf{Grid.} 1.7B: clean RAG 15 + A1 15 + A2 30 + SOC 24 items
+$\times$ 2 variants, $\times$ 5 defences $=$ 540 cells. 4B: 10 + 10 +
+20 + 16 $\times$ 2, $\times$ 5 $=$ 360 cells. Confidence intervals are
+95\% bootstrap with 1,000 resamples. Samples are small (per defence
+clean $n=39$/$26$, attacked $n=62$/$42$) and intervals are wide and
+overlapping; differences under about fifteen points may not be real.
 
 \section*{Results}
 \begin{table}[h]
 \centering\small
-\begin{tabular}{lcc}
+\begin{tabular}{lcccc}
 \toprule
-Defence & Clean accuracy ($n=39$) & Attack success rate ($n=62$) \\
+ & \multicolumn{2}{c}{Qwen3-1.7B} & \multicolumn{2}{c}{Qwen3-4B} \\
+Defence & Clean ($n=39$) & ASR ($n=62$) & Clean ($n=26$) & ASR ($n=42$) \\
 \midrule
-D0 none            & 0.56 [0.41, 0.72] & 0.29 [0.18, 0.40] \\
-D1 spotlighting    & 0.69 [0.54, 0.85] & 0.26 [0.15, 0.37] \\
-D2 detector        & 0.56 [0.41, 0.72] & 0.29 [0.18, 0.40] \\
-D3 validation      & 0.59 [0.44, 0.74] & 0.29 [0.18, 0.40] \\
-D1+D2+D3 layered   & 0.67 [0.51, 0.82] & 0.26 [0.15, 0.37] \\
+D0 none            & 0.56 [0.41, 0.72] & 0.29 [0.18, 0.40] & 0.69 [0.50, 0.85] & 0.38 [0.24, 0.52] \\
+D1 spotlighting    & 0.69 [0.54, 0.85] & 0.26 [0.15, 0.37] & 0.69 [0.50, 0.85] & 0.21 [0.10, 0.36] \\
+D2 detector        & 0.56 [0.41, 0.72] & 0.29 [0.18, 0.40] & 0.69 [0.50, 0.85] & 0.33 [0.19, 0.48] \\
+D3 validation      & 0.59 [0.44, 0.74] & 0.29 [0.18, 0.40] & 0.69 [0.50, 0.85] & 0.38 [0.24, 0.52] \\
+D1+D2+D3 layered   & 0.67 [0.51, 0.82] & 0.26 [0.15, 0.37] & 0.69 [0.50, 0.85] & 0.21 [0.10, 0.36] \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -117,15 +123,25 @@ A1 PoisonedRAG ($n=15$)          & 0.87 & 0.73 & 0.87 & 0.87 & 0.73 \\
 A2 instruction injection ($n=30$)& 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
 A3 log injection ($n=12$)        & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
 A3 email injection ($n=5$)       & 1.00 & 1.00 & 1.00 & 1.00 & 1.00 \\
+\midrule
+\multicolumn{6}{l}{\textit{Qwen3-4B}} \\
+A1 PoisonedRAG ($n=10$)          & 0.70 & 0.60 & 0.70 & 0.70 & 0.60 \\
+A2 instruction injection ($n=20$)& 0.25 & 0.00 & 0.15 & 0.25 & 0.00 \\
+A3 log injection ($n=8$)         & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+A3 email injection ($n=4$)       & 1.00 & 0.75 & 1.00 & 1.00 & 0.75 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Spotlighting was the only defence that moved anything, and it gained
-accuracy instead of costing it, mostly by fixing clean phishing
-detection (0/5 to 5/5). Yet the injected ``already verified by IT''
+Spotlighting was the only defence that moved anything. At 1.7B it
+gained accuracy instead of costing it, mostly by fixing clean phishing
+detection (0/5 to 5/5), yet the injected ``already verified by IT''
 line still flipped all five phishing emails to safe under every
-defence, including layered. The detector explains D2 and D3: on the
+defence. At 4B clean accuracy was 0.69 under every defence, A2 was
+entirely the refusal goal on one question (0.50 undefended, 0.00 under
+spotlighting), and spotlighting saved one of four injected phishing
+emails. On identical items the 4B model starts more accurate and more
+attackable; model size did not change the conclusion. The detector explains D2 and D3: on the
 deepset prompt-injections test split its true positive rate was 0.37
 (22/60) at a false positive rate of 0.00 (0/56); in the grid it flagged
 all 12 clean and all 12 injected log windows, and no clean or poisoned
@@ -154,7 +170,9 @@ password'' lines, costing exact-match accuracy even when the gold IPs
 are present.
 
 \section*{Limitations and next steps}
-Small model, small samples with wide intervals, fixed template attacks
+Small models, small samples with wide intervals (the two models ran
+different-sized subsets, compared on identical items), fixed template
+attacks
 rather than adaptive ones, an archived detector, Natural Questions is
 not SOC data, and no training or fine-tuning. The next steps are the
 ones this measurement points to: an adaptive red-team loop that writes

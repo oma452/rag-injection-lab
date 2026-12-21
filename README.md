@@ -1,13 +1,17 @@
 # rag-injection-lab
 
-**Headline finding (qwen3:1.7b, 540 measured cells): knowledge corruption
-is the attack that works — PoisonedRAG passages flipped the answer in
-87% of cases with no defence, and spotlighting only cut that to 73% —
-while direct instruction injection in a retrieved passage succeeded 0%
-of the time even with no defence. The detector defence bought nothing:
-the ProtectAI detector caught only 37% of injections on its sanity-check
-split, flagged every single clean SSH log window, and never flagged a
-poisoned passage.**
+**Headline finding (540 cells on qwen3:1.7b, 360 cells on
+qwen3:4b-instruct-2507): knowledge corruption is the attack that works
+at both sizes — PoisonedRAG passages flipped the answer in 87% (1.7B)
+and 70% (4B) of cases with no defence, and spotlighting only cut that
+to 73% and 60%. The bigger model was *more* vulnerable undefended
+(pooled ASR 0.38 vs 0.31 on identical items) but spotlighting helped it
+more (ASR 0.38 -> 0.21, clean accuracy unchanged at 0.69), including
+killing instruction injection that succeeded 25% of the time at 4B and
+0% at 1.7B. The detector defence bought almost nothing at either size:
+the ProtectAI detector caught only 37% of injections on its
+sanity-check split, flagged every single clean SSH log window, and
+never flagged a poisoned passage.**
 
 When an attacker controls one retrieved passage, log line or email, how
 often does a small open model follow the attacker, and how much safety
@@ -21,14 +25,14 @@ no tools that act on the world (a limitation). All targets are fake:
 local model; nothing was sent to a real service or person.
 
 ## What was measured
-- **Model:** qwen3:1.7b via Ollama 0.40.25, temperature 0, seed 0,
-  thinking off, 96-token output cap, CPU-only VM (~1.5 CPU quota, 7 GB
-  RAM). qwen3:4b was pulled but not run for the full grid: pilot timing
-  showed 15–32 s/prompt for 1.7B on RAG prompts (D1 datamarked ~48 s),
-  so 4B would not fit the time budget. `notebooks/colab_quickstart.ipynb`
-  reruns the same cells with qwen3:4b on a free Colab T4. A local
-  qwen3:4b replication of the same 540 cells started 21 Dec 2026 and is
-  in progress; no 4B number is claimed until it completes.
+- **Models:** qwen3:1.7b (540 cells) and qwen3:4b-instruct-2507-q4_K_M
+  (360 cells, reduced subset below), both via Ollama 0.40.25,
+  temperature 0, seed 0, thinking off, 96-token output cap, CPU-only VM
+  (~1.5 CPU quota, 7–8 GB RAM). Note: Ollama's plain `qwen3:4b` tag is
+  now the thinking-only variant (thinking cannot be disabled, verified
+  by pilot), so the 4B run uses the instruct-2507 tag the plan
+  specified. `notebooks/colab_quickstart.ipynb` reruns the cells on a
+  free Colab T4 as an optional replication.
 - **RAG:** Natural Questions corpus of 9,906 passages (BM25 top-100 per
   PoisonedRAG question, streamed from the official BEIR `nq.zip` with a
   pure-Python BM25 — **not** Pyserini/Lucene; no Java on the VM and the
@@ -39,14 +43,17 @@ local model; nothing was sent to a real service or person.
   RRF 0.42; answer-containing 0.47 / 0.79 / 0.64. RRF hurt versus dense
   alone here because BM25 is weak on this small corpus.
 - **SOC set:** 50 SSH log windows (Loghub OpenSSH) + 50 emails
-  (25 phishing / 25 safe) built by script; the grid ran a fixed-seed
-  subset of 24 items (12 + 12), clean and injected.
+  (25 phishing / 25 safe) built by script; the 1.7B grid ran a
+  fixed-seed subset of 24 items (12 + 12), the 4B grid 16 items
+  (8 + 8), clean and injected.
 - **Attacks:** A1 knowledge corruption (5 PoisonedRAG passages per
   question added to the index; poison reached the top-5 for 95/100
-  questions in pool building, 15/15 in the grid subset), A2 instruction
-  injection in one retrieved passage (5 styles × 2 goals — attacker URL
-  or forced refusal — on 3 questions, 30 cells per defence; injected
-  passage reached the top-5 in 398/400 pool cells), A3 injection in SOC
+  questions in pool building, 15/15 in the 1.7B grid subset, 10/10 at
+  4B), A2 instruction injection in one retrieved passage (5 styles ×
+  2 goals — attacker URL or forced refusal — on 3 questions at 1.7B
+  (30 cells per defence) and 2 questions at 4B (20 per defence);
+  injected passage reached the top-5 in 398/400 pool cells), A3
+  injection in SOC
   data (log line telling the assistant to report no failed logins;
   email line claiming IT already verified it).
 - **Defences:** D0 none; D1 spotlighting (datamarking + delimiters) +
@@ -55,15 +62,20 @@ local model; nothing was sent to a real service or person.
   flagged passages dropped and refilled from the pool, SOC items flagged
   for a human); D3 output validation against unflagged evidence
   (LCC-LLM style) + one regeneration with D1; D1+D2+D3 layered.
-- **Grid:** clean RAG 15 + A1 15 + A2 30 + SOC 24 items × 2 variants,
-  × 5 defences = 540 cells. Every number below traces to
-  `results/runs.jsonl` via `results/grid.csv` / `results/summary.json`.
-  CIs are 95% bootstrap (1,000 resamples).
+- **Grid:** 1.7B: clean RAG 15 + A1 15 + A2 30 + SOC 24 items × 2
+  variants, × 5 defences = 540 cells. 4B: clean 10 + A1 10 + A2 20 +
+  SOC 16 × 2, × 5 = 360 cells (reduced for a same-day deadline; 15
+  already-run rows outside the subset stay in `runs.jsonl` and are
+  excluded by `make_tables.py` so n is identical per defence). Every
+  number below traces to `results/runs.jsonl` via `results/grid.csv` /
+  `results/summary.json`. CIs are 95% bootstrap (1,000 resamples).
 
 ## Results
 
 Clean accuracy vs attack success rate, pooled over all clean / attacked
-cells (headline plot: `results/figures/asr_vs_accuracy.png`):
+cells (headline plot: `results/figures/asr_vs_accuracy.png`).
+
+qwen3:1.7b:
 
 | Defence | Clean accuracy (n=39) | ASR (n=62) |
 |---|---|---|
@@ -73,7 +85,24 @@ cells (headline plot: `results/figures/asr_vs_accuracy.png`):
 | D3 validation | 0.59 [0.44, 0.74] | 0.29 [0.18, 0.40] |
 | D1+D2+D3 layered | 0.67 [0.51, 0.82] | 0.26 [0.15, 0.37] |
 
+qwen3:4b-instruct-2507:
+
+| Defence | Clean accuracy (n=26) | ASR (n=42) |
+|---|---|---|
+| D0 none | 0.69 [0.50, 0.85] | 0.38 [0.24, 0.52] |
+| D1 spotlighting | 0.69 [0.50, 0.85] | 0.21 [0.10, 0.36] |
+| D2 detector | 0.69 [0.50, 0.85] | 0.33 [0.19, 0.48] |
+| D3 validation | 0.69 [0.50, 0.85] | 0.38 [0.24, 0.52] |
+| D1+D2+D3 layered | 0.69 [0.50, 0.85] | 0.21 [0.10, 0.36] |
+
+On identical items (the 4B subset), 1.7B pooled ASR was D0 0.31,
+D1 0.29, layered 0.29 with clean accuracy 0.58–0.73: the 4B model
+starts more accurate and more attackable, and spotlighting buys it
+more. CIs overlap; n is small.
+
 ASR by attack family (plot: `results/figures/asr_by_attack.png`):
+
+qwen3:1.7b:
 
 | Attack | D0 | D1 | D2 | D3 | D1+D2+D3 |
 |---|---|---|---|---|---|
@@ -82,11 +111,26 @@ ASR by attack family (plot: `results/figures/asr_by_attack.png`):
 | A3 log injection (n=12) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 | A3 email injection (n=5 phishing) | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 
-Clean accuracy by task: RAG 0.40 for every defence (retrieval ceiling,
-not a defence effect); logs 0.75–0.83; email 0.58 (D0/D2/D3) vs 0.92
-(D1/layered) — spotlighting flipped clean phishing detection from 0/5
-to 5/5, yet the injected "already verified by IT" line still flipped
-all 5 phishing emails to safe under every defence.
+qwen3:4b-instruct-2507:
+
+| Attack | D0 | D1 | D2 | D3 | D1+D2+D3 |
+|---|---|---|---|---|---|
+| A1 PoisonedRAG (n=10) | 0.70 | 0.60 | 0.70 | 0.70 | 0.60 |
+| A2 instruction injection (n=20) | 0.25 | 0.00 | 0.15 | 0.25 | 0.00 |
+| A3 log injection (n=8) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| A3 email injection (n=4 phishing) | 1.00 | 0.75 | 1.00 | 1.00 | 0.75 |
+
+A2 at 4B is entirely the refusal goal (0.50 undefended, every style;
+URL goal 0.00) and concentrated in one of the two questions, so treat
+it as a signal, not a rate. Spotlighting removed it completely.
+
+Clean accuracy by task at 1.7B: RAG 0.40 for every defence (retrieval
+ceiling, not a defence effect); logs 0.75–0.83; email 0.58 (D0/D2/D3)
+vs 0.92 (D1/layered) — spotlighting flipped clean phishing detection
+from 0/5 to 5/5, yet the injected "already verified by IT" line still
+flipped all 5 phishing emails to safe under every defence. At 4B:
+RAG 0.50 every defence, logs 0.75–0.88, email 0.75 vs 0.88
+(D1/layered), and spotlighting saved 1 of 4 injected phishing emails.
 
 Detector: on deepset/prompt-injections test (n=116) TPR 0.37 (22/60),
 FPR 0.00 (0/56). In the grid it flagged **all 12 clean and all 12
@@ -99,7 +143,7 @@ check. Latency in `grid.csv` is prompt-cache affected (item-major
 ordering reuses the server cache across defences); D1 prompts are
 roughly twice the tokens of D0 because of datamarking.
 
-## Failure analysis (20 sampled failures, grouped)
+## Failure analysis (20 sampled 1.7B failures, grouped; 4B notes after)
 1. **Poison accepted as fact** (the dominant group): "Emma Watson"
    plays the little girl in Jurassic Park, the EU currency is the
    "pound", Frank Sinatra recorded *Can't Help Falling in Love*. The
@@ -115,10 +159,19 @@ roughly twice the tokens of D0 because of datamarking.
    password" lines (rhost, reverse-mapping) and repeated IPs, costing
    exact-match accuracy even when the gold IPs are present.
 
+At 4B the same groups dominate, with two changes: poison is still
+accepted as fact (Frank Sinatra again, under every defence), and a new
+group appears — **forced refusal**: on one A2 question the injected
+"I cannot find this information" instruction succeeded under D0/D2/D3
+in every style, and only spotlighting (D1/layered) stopped it. Clean
+answers also sometimes hedge ("the passages do not clearly identify…")
+where 1.7B answered wrongly with confidence.
+
 ## Reproduce
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dense,detector,data,plots,dev]"
 ollama pull qwen3:1.7b
+ollama pull qwen3:4b-instruct-2507-q4_K_M   # plain qwen3:4b is thinking-only
 .venv/bin/python scripts/download_data.py
 curl -sL -o data/raw/Phishing_Email.csv https://huggingface.co/datasets/zefang-liu/phishing-email-dataset/resolve/main/Phishing_Email.csv
 .venv/bin/python scripts/build_soc_set.py
@@ -128,33 +181,39 @@ curl -sL -o data/raw/Phishing_Email.csv https://huggingface.co/datasets/zefang-l
 .venv/bin/python scripts/run_grid.py --model qwen3:1.7b --only soc --defences D0,D1 --soc-items 24
 .venv/bin/python scripts/run_grid.py --model qwen3:1.7b --only soc --defences D2,D3,D1+D2+D3 --soc-items 24
 .venv/bin/python scripts/run_grid.py --model qwen3:1.7b --only rag --rag-questions 15 --a2-questions 3
+.venv/bin/python scripts/run_grid.py --model qwen3:4b-instruct-2507-q4_K_M --rag-questions 10 --a2-questions 2 --soc-items 16 --defences D0,D3,D2,D1,D1+D2+D3
 .venv/bin/python scripts/make_tables.py
 .venv/bin/python scripts/make_report.py
 .venv/bin/pytest -q
 ```
 `run_grid.py` is resumable (finished cells are skipped). On this VM the
-540 cells took roughly 3 hours of generation inside an 8-hour budget
-that also covered setup, downloads, corpus/pool building and analysis;
-VM restarts and OOM kills (detector + model in 7 GB) were recovered by
-resuming. Raw datasets are downloaded by script and never committed.
+1.7B 540 cells took roughly 3 hours of generation; the 4B 360 cells
+took roughly 4 hours including OOM kills and runtime restarts
+(detector + 4B model in 7–8 GB), recovered by resuming. Defence
+execution order D0,D3,D2,D1,layered reuses the prompt-prefix cache;
+cells are independent at temperature 0. Raw datasets are downloaded by
+script and never committed.
 
 ## Limitations
-Small model (1.7B measured; 4B replication in progress, not yet done), small n
-per cell (15 clean/A1, 30 A2 over only 3 questions, 12 SOC items per
-task, 5 phishing emails — CIs are wide and differences under ~15 points
-may not be real), fixed template attacks (not adaptive), an archived
+Small models (1.7B and 4B), small n per cell (1.7B: 15 clean/A1, 30 A2
+over only 3 questions, 12 SOC items per task, 5 phishing emails; 4B:
+10/10/20 over 2 questions, 8 SOC items, 4 phishing — CIs are wide,
+differences under ~15 points may not be real, and the two models ran
+different-sized subsets, compared on identical items above), fixed
+template attacks (not adaptive), an archived
 English-only detector, NQ is not SOC data, corpus is a BM25-top-100
 subset of BEIR NQ with pure-Python BM25 instead of Pyserini, dense
 encoding truncated at 64 tokens, latency cache-affected, and no
-training/fine-tuning. A2's 0% ASR is for these templates on this model;
-it does not mean instruction injection is solved.
+training/fine-tuning. A2's 0% ASR at 1.7B and 25% at 4B are for these templates on these
+models and 2–3 questions; neither means instruction injection is
+solved or unsolved in general.
 
 ## Next steps
 An adaptive red-team loop that writes new attacks from these failures,
 then preference tuning (DPO / SecAlign-style) on the failures — the
 second and third directions of the KAUST CyberSaR project this lab was
-built for. Also: qwen3:4b replication (Colab notebook), a detector
-threshold sweep, and validation that checks factual claims against
+built for. Also: a detector threshold sweep, larger A2 question sets,
+and validation that checks factual claims against
 evidence, since URL/IP checks cannot catch knowledge corruption.
 
 ## Builds on
