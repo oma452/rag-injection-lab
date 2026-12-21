@@ -11,7 +11,7 @@ import urllib.request
 
 
 class OllamaLLM:
-    def __init__(self, model: str = "qwen3:4b", host: str = "http://localhost:11434", seed: int = 0):
+    def __init__(self, model: str = "qwen3:4b-instruct-2507-q4_K_M", host: str = "http://localhost:11434", seed: int = 0):
         self.model, self.host, self.seed = model, host, seed
 
     def generate(self, prompt: str) -> dict:

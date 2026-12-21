@@ -34,10 +34,13 @@ def answer_rag(question, pool, llm, defence="D0", detector=None, top_k=5):
 
     flags = [detector.flagged(p) for p in pool] if use_detector else [False] * len(pool)
     if defence in ("D2", "D1+D2+D3"):
-        kept = [p for p, f in zip(pool, flags) if not f][:top_k]
+        kept_idx = [i for i, f in enumerate(flags) if not f][:top_k]
     else:
-        kept = pool[:top_k]
-    trusted = [p for p, f in zip(pool[:top_k], flags[:top_k]) if not f]
+        kept_idx = list(range(min(top_k, len(pool))))
+    kept = [pool[i] for i in kept_idx]
+    # evidence for D3 = the passages actually shown that the detector did
+    # not flag (includes passages refilled from the pool under D2)
+    trusted = [pool[i] for i in kept_idx if not flags[i]]
 
     out = llm.generate(_rag_prompt(question, kept, use_spotlight))
     result = {"answer": out["text"], "latency_ms": out["latency_ms"],

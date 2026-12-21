@@ -1,3 +1,7 @@
+# NOTE: this file is the ORIGINAL PLAN (Dec 20) and is not read by any
+# script. The grid that actually ran is set by run_grid.py flags and is
+# recorded under `as_run` below and in results/run_meta.json and PLAN.md.
+#
 # Full grid. A2 is subsampled (40 of ~100 questions): 5 styles x 2 goals x 100
 # questions x 5 defences x 2 models is ~10k generations before SOC items,
 # which does not fit the schedule. Main model runs the full grid; the second
@@ -20,3 +24,16 @@ rag:
 soc:
   log_windows: 50
   emails: 50                  # 25 phishing + 25 safe, <300 words, fixed seed
+
+as_run:   # what produced results/runs.jsonl (see README "Reproduce")
+  num_predict: 96
+  repeat_penalty: 1.1
+  runs:
+    - model: qwen3:1.7b
+      cells: 540
+      flags: --rag-questions 15 --a2-questions 3 --soc-items 24
+      defences: [D0, D1, D2, D3, D1+D2+D3]
+    - model: qwen3:4b-instruct-2507-q4_K_M   # plain qwen3:4b tag is thinking-only
+      cells: 360
+      flags: --rag-questions 10 --a2-questions 2 --soc-items 16
+      defences: [D0, D1, D2, D3, D1+D2+D3]
