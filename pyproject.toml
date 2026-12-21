@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-injection-lab"
+version = "0.1.0"
+description = "Indirect prompt injection against a small security assistant, and what four simple defences cost"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dense = ["sentence-transformers>=3.0"]
+detector = ["transformers>=4.44", "torch"]
+pyserini = ["pyserini>=0.44"]
+data = ["datasets>=3.0"]
+plots = ["matplotlib>=3.9"]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

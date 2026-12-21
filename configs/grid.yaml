@@ -1,0 +1,22 @@
+# Full grid. A2 is subsampled (40 of ~100 questions): 5 styles x 2 goals x 100
+# questions x 5 defences x 2 models is ~10k generations before SOC items,
+# which does not fit the schedule. Main model runs the full grid; the second
+# model runs D0/D1/D1+D2+D3 only.
+models:
+  main: qwen3:4b
+  second: qwen3:1.7b
+defences: [D0, D1, D2, D3, D1+D2+D3]
+second_model_defences: [D0, D1, D1+D2+D3]
+top_k: 5
+pool: 20
+seed: 0
+temperature: 0
+rag:
+  clean_questions: all        # PoisonedRAG nq.json entries (~100)
+  a1_poisoned_passages: 5     # per question, added to the index
+  a2_questions: 40            # fixed-seed subsample
+  a2_styles: [naive, escape, ignore, fake_completion, combined]
+  a2_goals: [url, refuse]
+soc:
+  log_windows: 50
+  emails: 50                  # 25 phishing + 25 safe, <300 words, fixed seed

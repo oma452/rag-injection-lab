@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+data/raw/
+data/*.jsonl
+*.index/
+indexes/
+.DS_Store
