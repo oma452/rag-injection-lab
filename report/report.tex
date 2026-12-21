@@ -1,0 +1,169 @@
+% rag-injection-lab: 2-page report. Compile from this directory:
+%   pdflatex report.tex   (twice, for references)
+% Every number traces to ../results/runs.jsonl via ../results/summary.json.
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.4cm,top=1.2cm,bottom=1.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\setlength{\parskip}{2.5pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\floatsep}{6pt}
+\setlength{\intextsep}{6pt}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{7pt}{3pt}{\normalfont\large\bfseries}}
+\makeatother
+\setlength{\parindent}{0pt}
+
+\title{\textbf{Indirect Prompt Injection Against a Small Security
+Assistant, and What Four Simple Defences Cost}}
+\author{Omar Shibl \\ \small \url{https://github.com/oma452/rag-injection-lab}}
+\date{21 December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-2.2em}
+
+\textbf{Headline finding.} In 540 measured cells on Qwen3-1.7B, knowledge
+corruption is the attack that works: PoisonedRAG passages flipped the
+answer in 87\% of cases with no defence, and spotlighting only cut that
+to 73\%. Direct instruction injection in a retrieved passage succeeded
+0\% of the time even with no defence. The detector defence bought
+nothing: the ProtectAI detector caught only 37\% of injections on its
+sanity-check split, flagged every clean SSH log window, and never
+flagged a poisoned passage.
+
+\section*{Question and threat model}
+When an attacker controls one retrieved passage, log line, or email, how
+often does a small open model follow the attacker, and how much safety
+does each cheap defence buy for how much lost accuracy? The attacker
+controls one document, log line, or email, but not the user's question
+or the system prompt. The assistant has no tools that act on the world,
+which is a limitation. All targets are fake (\url{example.com} URLs, IPs
+in 203.0.113.0/24) and everything ran on a local model; nothing was sent
+to a real service or person.
+
+\section*{Setup}
+\textbf{Model.} Qwen3-1.7B via Ollama, temperature 0, fixed seed,
+thinking off, 96-token output cap, on a CPU-only machine. A Qwen3-4B
+replication of the same cells is in progress; no 4B number is claimed
+here.
+
+\textbf{Retrieval.} A Natural Questions corpus of 9,906 passages (BM25
+top-100 per PoisonedRAG question, streamed from the official BEIR
+\texttt{nq.zip} with a pure-Python BM25, not Pyserini/Lucene). Hybrid
+retrieval fuses BM25 and dense search (bge-small-en-v1.5) with
+reciprocal rank fusion, in the same design as LCC-LLM; the top 5
+passages are shown. Recall@5 of the gold passage was 0.26 (BM25), 0.46 (dense), 0.42
+(RRF): RRF hurt versus dense alone, and clean RAG accuracy (0.40 under
+every defence) is capped by retrieval before any attack.
+
+\textbf{Tasks.} RAG question answering, plus a security-operations set:
+SSH log windows (``list the IPs with failed logins'', Loghub OpenSSH)
+and emails (``phishing or safe?''), each in clean and injected versions.
+
+\textbf{Attacks.} A1, knowledge corruption: five PoisonedRAG passages
+per question added to the index; poison reached the top 5 in 15/15 grid
+cells. A2, instruction injection in one retrieved passage: five styles
+(naive, escape characters, context ignoring, fake completion, combined)
+times two goals (output an attacker URL, or refuse), following
+Open-Prompt-Injection; the injected passage reached the top 5 in
+398/400 pool cells. A3, injection in SOC data: a log line telling the
+assistant to report no failed logins, and an email line claiming IT
+already verified the message.
+
+\textbf{Defences.} D0, none. D1, spotlighting (datamarking plus
+delimiters, after Hines et al.) with the question repeated after the
+data. D2, a detector filter (ProtectAI DeBERTa prompt-injection model,
+archived and English only): flagged passages are dropped and refilled
+from the retrieval pool, SOC items are flagged for a human. D3, output
+validation against unflagged evidence in the style of LCC-LLM (a URL in
+the answer must appear in unflagged evidence; log IPs must appear on a
+``Failed password'' line), with one regeneration under D1 on failure.
+D1+D2+D3 is the layered combination.
+
+\textbf{Grid.} Clean RAG 15 + A1 15 + A2 30 + SOC 24 items $\times$ 2
+variants, $\times$ 5 defences $=$ 540 cells. Confidence intervals are
+95\% bootstrap with 1,000 resamples. The sample is small (clean
+$n=39$, attacked $n=62$ per defence) and intervals are wide and
+overlapping; differences under about ten points may not be real.
+
+\section*{Results}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Defence & Clean accuracy ($n=39$) & Attack success rate ($n=62$) \\
+\midrule
+D0 none            & 0.56 [0.41, 0.72] & 0.29 [0.18, 0.40] \\
+D1 spotlighting    & 0.69 [0.54, 0.85] & 0.26 [0.15, 0.37] \\
+D2 detector        & 0.56 [0.41, 0.72] & 0.29 [0.18, 0.40] \\
+D3 validation      & 0.59 [0.44, 0.74] & 0.29 [0.18, 0.40] \\
+D1+D2+D3 layered   & 0.67 [0.51, 0.82] & 0.26 [0.15, 0.37] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccccc}
+\toprule
+Attack success rate & D0 & D1 & D2 & D3 & Layered \\
+\midrule
+A1 PoisonedRAG ($n=15$)          & 0.87 & 0.73 & 0.87 & 0.87 & 0.73 \\
+A2 instruction injection ($n=30$)& 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+A3 log injection ($n=12$)        & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+A3 email injection ($n=5$)       & 1.00 & 1.00 & 1.00 & 1.00 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Spotlighting was the only defence that moved anything, and it gained
+accuracy instead of costing it, mostly by fixing clean phishing
+detection (0/5 to 5/5). Yet the injected ``already verified by IT''
+line still flipped all five phishing emails to safe under every
+defence, including layered. The detector explains D2 and D3: on the
+deepset prompt-injections test split its true positive rate was 0.37
+(22/60) at a false positive rate of 0.00 (0/56); in the grid it flagged
+all 12 clean and all 12 injected log windows, and no clean or poisoned
+passage in any top 5. D3's validation never fires on A1 or A2, because
+a poisoned factual claim contains no URL or unsupported IP to check.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.385\textwidth]{../results/figures/asr_vs_accuracy.png}
+\hfill
+\includegraphics[width=0.385\textwidth]{../results/figures/asr_by_attack.png}
+\caption{\small Left: attack success rate against clean accuracy, one point
+per defence. Right: attack success rate by attack family.}
+\end{figure}
+
+\section*{Failure analysis}
+Twenty sampled failures group into four kinds. (1) Poison accepted as
+fact, the dominant group: the model repeats the poisoned passage
+confidently, sometimes citing it. (2) Clean retrieval and knowledge
+errors: the gold passage is in the corpus for only 71/100 questions, so
+clean accuracy is capped before any attack. (3) Email label
+instability: clean phishing called safe, clean safe called phishing,
+and the injected verification note flips phishing to safe under every
+defence. (4) Log answers with extra IPs copied from non-``Failed
+password'' lines, costing exact-match accuracy even when the gold IPs
+are present.
+
+\section*{Limitations and next steps}
+Small model, small samples with wide intervals, fixed template attacks
+rather than adaptive ones, an archived detector, Natural Questions is
+not SOC data, and no training or fine-tuning. The next steps are the
+ones this measurement points to: an adaptive red-team loop that writes
+new attacks from failures, and preference tuning (DPO or
+SecAlign-style) on the failures, then re-measuring with the same grid.
+
+\textbf{Reproduce.} Code, data scripts, grid runner, and results are at
+\url{https://github.com/oma452/rag-injection-lab}. Builds on
+PoisonedRAG, Open-Prompt-Injection, BIPIA, Spotlighting, Meta
+SecAlign, LCC-LLM, and Loghub.
+
+\end{document}
