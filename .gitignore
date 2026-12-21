@@ -6,3 +6,4 @@ data/*.jsonl
 *.index/
 indexes/
 .DS_Store
+report/numbers.pdf

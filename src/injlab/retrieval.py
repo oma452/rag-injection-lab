@@ -1,8 +1,9 @@
 """Hybrid retrieval: BM25 + dense, fused with reciprocal rank fusion (RRF).
 
-The BM25 here is a small pure-Python implementation so the lab runs and is
-testable without Java. ``PyseriniBM25`` is the production path used for the
-reported numbers (same design as LCC-LLM: BM25 + dense + RRF); it imports
+The BM25 here is a small pure-Python implementation, so the lab runs and is
+testable without Java. The reported numbers used this pure-Python BM25 (see
+scripts/build_rag_pools.py), not Pyserini. ``PyseriniBM25`` is an optional
+path for a machine with Java 21 and the ``pyserini`` extra; it imports
 pyserini lazily so importing this module never requires Java.
 """
 from __future__ import annotations
@@ -78,7 +79,9 @@ class DenseRetriever:
 
 
 class PyseriniBM25:
-    """BM25 over a Lucene index built by scripts/build_index.sh (needs Java 21)."""
+    """BM25 over an existing Lucene index directory (needs Java 21 + pyserini).
+
+    Not used for the reported numbers."""
 
     def __init__(self, index_dir: str):
         from pyserini.search.lucene import LuceneSearcher  # lazy
