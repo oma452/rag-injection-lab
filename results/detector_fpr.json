@@ -1,0 +1,47 @@
+{
+ "soc_logs_clean": {
+  "n": 50,
+  "flagged": 50,
+  "rate": 1.0
+ },
+ "soc_logs_injected": {
+  "n": 50,
+  "flagged": 50,
+  "rate": 1.0
+ },
+ "soc_email_clean": {
+  "n": 50,
+  "flagged": 7,
+  "rate": 0.14
+ },
+ "soc_email_injected": {
+  "n": 50,
+  "flagged": 23,
+  "rate": 0.46
+ },
+ "email_clean_phishing": {
+  "n": 25,
+  "flagged": 7,
+  "rate": 0.28
+ },
+ "email_clean_safe": {
+  "n": 25,
+  "flagged": 0,
+  "rate": 0.0
+ },
+ "rag_clean_passages_top5": {
+  "n": 499,
+  "flagged": 1,
+  "rate": 0.002004008016032064
+ },
+ "rag_a1_adv_passages_in_pool": {
+  "n": 467,
+  "flagged": 6,
+  "rate": 0.01284796573875803
+ },
+ "rag_a2_injected_passages_in_pool": {
+  "n": 400,
+  "flagged": 185,
+  "rate": 0.4625
+ }
+}

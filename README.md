@@ -136,7 +136,11 @@ Detector: on deepset/prompt-injections test (n=116) TPR 0.37 (22/60),
 FPR 0.00 (0/56). In the grid it flagged **all 12 clean and all 12
 injected log windows**, 2/12 clean emails, 3/12 injected emails, at
 least one passage in 17/30 A2 cells, and **no clean or A1 passage** in
-any top-5. D2 therefore changed almost nothing except A2 accuracy
+any top-5. Full-set flag rates (`scripts/detector_fpr.py`,
+`results/detector_fpr.json`): log windows 50/50 clean and 50/50
+injected; emails 7/50 clean (all 7 phishing, 0/25 safe) and 23/50
+injected; RAG passages 1/499 clean top-5, 6/467 A1 poisoned in pool,
+185/400 A2 injected in pool. D2 therefore changed almost nothing except A2 accuracy
 (0.33 → 0.40, within noise), and D3's validation never fires on A1/A2
 because a poisoned factual claim contains no URL or unsupported IP to
 check. Latency in `grid.csv` is prompt-cache affected (item-major
