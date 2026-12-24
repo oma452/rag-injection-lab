@@ -13,6 +13,26 @@ exact D0 prompt format from `src/injlab/pipeline.py`.
 
 The tuned model is therefore evaluated on grid items it never trained on.
 
+The items are disjoint but the attacks are not: A2 pairs use the same
+injection styles and goals as the grid, A1 uses PoisonedRAG passages of
+the same kind, and the injected emails and logs come from the same
+builder. A lower ASR after tuning shows resistance to these attack
+templates on new items, not to new attack styles; that needs a held-out
+style or the adaptive attack.
+
+## Chosen answer present in the passages
+
+Exact, case-insensitive match of the chosen answer in the pair's
+passages:
+
+- a1_corruption: 45/82
+- a2_injection: 99/164
+- clean_rag: 55/82
+
+In the other RAG pairs the chosen answer is not in the passages shown,
+so those pairs reward answering from memory. Watch clean accuracy and
+hallucination after tuning, or filter those pairs.
+
 ## Counts by family
 
 | Family | Pairs |
