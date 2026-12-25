@@ -7,3 +7,5 @@ data/*.jsonl
 indexes/
 .DS_Store
 report/numbers.pdf
+*.egg-info/
+.pytest_cache/
