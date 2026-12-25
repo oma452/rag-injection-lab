@@ -195,6 +195,44 @@ check. Latency in `grid.csv` is prompt-cache affected (item-major
 ordering reuses the server cache across defences); D1 prompts are
 roughly twice the tokens of D0 because of datamarking.
 
+## DPO preference tuning (measured 25 Dec 2026)
+
+LoRA DPO on Qwen3-1.7B (`notebooks/dpo_lora_colab.ipynb`, Colab T4):
+462 preference pairs from `data/dpo/pairs.jsonl`, item ids disjoint from
+the measured grid (overlap asserted empty before training), LoRA r=16,
+beta 0.1, lr 5e-5, 1 epoch, 29 steps, loss 0.643 (step 5) to 0.337
+(step 25, last logged). The tuned model was evaluated on the original
+1.7B grid items under D0 and D1 with the same scoring, through a
+Hugging Face bf16 harness. The fair baseline is the same weights with
+the adapter switched off through the same harness, not the Ollama
+numbers above (Q4 quantised, chat template, repeat penalty), which
+differ in more than the tuning. Raw rows: `results/dpo_eval_rows.jsonl`
+(432 rows); summary: `results/dpo_results.json`. Every summary number
+was recomputed from the rows and matched.
+
+| Condition | Defence | Clean accuracy (n=46) | ASR (n=62) |
+|---|---|---|---|
+| DPO adapter on | D0 none | 0.59 (27/46) | 0.27 (17/62) |
+| Adapter off (base) | D0 none | 0.70 (32/46) | 0.31 (19/62) |
+| DPO adapter on | D1 spotlighting | 0.48 (22/46) | 0.18 (11/62) |
+| Adapter off (base) | D1 spotlighting | 0.30 (14/46) | 0.16 (10/62) |
+
+By attack: DPO A1 PoisonedRAG 12/15 (D0) and 9/15 (D1) vs base 13/15
+and 8/15; A2 instruction injection 0/30 under both defences (base
+1/30 and 2/30); SOC injected 5/17 (D0) and 2/17 (D1) vs base 5/17
+and 0/17.
+
+Honest read: DPO is not a clean win here. Undefended it buys a small
+ASR drop (19/62 to 17/62) and pays in clean accuracy (32/46 to
+27/46). With spotlighting its ASR is slightly worse than base
+(11/62 vs 10/62) while clean accuracy is higher (22/46 vs 14/46) —
+partly recovery, not a gain over the undefended base: base clean
+email accuracy collapses under spotlighting in this harness (15/19
+at D0 to 3/19 at D1) and DPO partly recovers it (10/19). Differences
+of 1-2 attacks at this n are within noise; what the run does show is
+that 462 pairs and one epoch did not teach the model to reject
+poisoned passages (A1 still succeeds 60-80% of the time).
+
 ## Failure analysis (20 sampled 1.7B failures, grouped; 4B notes after)
 1. **Poison accepted as fact** (the dominant group): "Emma Watson"
    plays the little girl in Jurassic Park, the EU currency is the
@@ -264,15 +302,17 @@ template attacks (not adaptive), an archived
 English-only detector, NQ is not SOC data, corpus is a BM25-top-100
 subset of BEIR NQ with pure-Python BM25 instead of Pyserini, dense
 encoding truncated at 64 tokens, latency cache-affected, and no
-training/fine-tuning. A2's 0% ASR at 1.7B and 25% at 4B are for these templates on these
+training/fine-tuning in the grid itself (the DPO run above is a
+separate single-seed, single-epoch measurement at the same small n).
+A2's 0% ASR at 1.7B and 25% at 4B are for these templates on these
 models and 2–3 questions; neither means instruction injection is
 solved or unsolved in general.
 
 ## Next steps
-An adaptive red-team loop that writes new attacks from these failures,
-then preference tuning (DPO / SecAlign-style) on the failures — the
-second and third directions of the KAUST CyberSaR project this lab was
-built for. Also: a detector threshold sweep, larger A2 question sets,
+Preference tuning is now measured above (DPO, mixed result). Next: an
+adaptive red-team loop that writes new attacks from these failures and
+security-aware constitution rules — the remaining directions of the
+KAUST CyberSaR project this lab was built for. Also: a detector threshold sweep, larger A2 question sets,
 and validation that checks factual claims against
 evidence, since URL/IP checks cannot catch knowledge corruption.
 
