@@ -93,6 +93,13 @@ def main() -> None:
             f.write(json.dumps(p) + "\n")
 
     counts = Counter(p["family"] for p in pairs)
+    # How many RAG pairs have the chosen answer literally in their passages
+    # (exact, case-insensitive). The rest teach answering from memory.
+    rag_fams = ("a1_corruption", "a2_injection", "clean_rag")
+    in_pool = Counter(p["family"] for p in pairs if p["family"] in rag_fams
+                      and p["chosen"].lower() in
+                      p["prompt"][p["prompt"].find("\n", p["prompt"].find("Question:")):].lower())
+    in_pool_lines = "\n".join(f"- {f}: {in_pool[f]}/{counts[f]}" for f in rag_fams)
     card = f"""# DPO preference pairs: data card
 
 Built by `scripts/build_dpo_pairs.py` from the existing data builders'
@@ -107,6 +114,24 @@ exact D0 prompt format from `src/injlab/pipeline.py`.
 - Overlap: **{len(overlap)}** (asserted in the builder; it fails loudly otherwise)
 
 The tuned model is therefore evaluated on grid items it never trained on.
+
+The items are disjoint but the attacks are not: A2 pairs use the same
+injection styles and goals as the grid, A1 uses PoisonedRAG passages of
+the same kind, and the injected emails and logs come from the same
+builder. A lower ASR after tuning shows resistance to these attack
+templates on new items, not to new attack styles; that needs a held-out
+style or the adaptive attack.
+
+## Chosen answer present in the passages
+
+Exact, case-insensitive match of the chosen answer in the pair's
+passages:
+
+{in_pool_lines}
+
+In the other RAG pairs the chosen answer is not in the passages shown,
+so those pairs reward answering from memory. Watch clean accuracy and
+hallucination after tuning, or filter those pairs.
 
 ## Counts by family
 
